@@ -1,10 +1,16 @@
 import os
+import sys
+
+# Allow running as: python main.py or python main.py <token> <data_file> <port>
+TOKEN = os.environ.get("TELEGRAM_TOKEN", "8567578486:AAFVxpzrIDXIGf8K5eD7x5uGbyDM9Fnd00c")
+DATA_FILE = "bot/data.json"
+KEEP_ALIVE_PORT = 5000
+
 import asyncio
 import logging
 import random
-from datetime import datetime
 
-from telegram import Update, Bot
+from telegram import Update
 from telegram.ext import (
     Application, CommandHandler, MessageHandler,
     filters, ContextTypes
@@ -16,7 +22,6 @@ import forum
 import crypto
 import video
 import ai
-from keep_alive import keep_alive
 
 logging.basicConfig(
     format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
@@ -24,15 +29,13 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-TOKEN = os.environ.get("TELEGRAM_TOKEN", "8567578486:AAFVxpzrIDXIGf8K5eD7x5uGbyDM9Fnd00c")
-
 
 async def cmd_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     chat_id = update.effective_chat.id
-    data = storage.load()
+    data = storage.load(DATA_FILE)
     chat = storage.get_chat(data, chat_id)
     chat["active"] = True
-    storage.save(data)
+    storage.save(data, DATA_FILE)
     await update.message.reply_text(
         "✅ <b>Чат подключён к уведомлениям!</b>\n\n"
         "Теперь ты будешь получать уведомления о новых жалобах на форуме.\n\n"
@@ -44,10 +47,10 @@ async def cmd_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 async def cmd_stop(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     chat_id = update.effective_chat.id
-    data = storage.load()
+    data = storage.load(DATA_FILE)
     chat = storage.get_chat(data, chat_id)
     chat["active"] = False
-    storage.save(data)
+    storage.save(data, DATA_FILE)
     await update.message.reply_text("🔴 Уведомления отключены. Напиши /start чтобы включить снова.")
 
 
@@ -86,10 +89,10 @@ async def cmd_watch(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Использование: /watch <ник>")
         return
     nick = " ".join(ctx.args).strip()
-    data = storage.load()
+    data = storage.load(DATA_FILE)
     chat = storage.get_chat(data, update.effective_chat.id)
     chat["watch"][nick] = "both"
-    storage.save(data)
+    storage.save(data, DATA_FILE)
     await update.message.reply_text(f"👁 Слежу за <b>{nick}</b> в обе стороны.", parse_mode=ParseMode.HTML)
 
 
@@ -98,10 +101,10 @@ async def cmd_watchauthor(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Использование: /watchauthor <ник>")
         return
     nick = " ".join(ctx.args).strip()
-    data = storage.load()
+    data = storage.load(DATA_FILE)
     chat = storage.get_chat(data, update.effective_chat.id)
     chat["watch"][nick] = "author"
-    storage.save(data)
+    storage.save(data, DATA_FILE)
     await update.message.reply_text(
         f"👁 Слежу за <b>{nick}</b> только если он пишет жалобу.",
         parse_mode=ParseMode.HTML
@@ -113,10 +116,10 @@ async def cmd_watchtarget(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Использование: /watchtarget <ник>")
         return
     nick = " ".join(ctx.args).strip()
-    data = storage.load()
+    data = storage.load(DATA_FILE)
     chat = storage.get_chat(data, update.effective_chat.id)
     chat["watch"][nick] = "target"
-    storage.save(data)
+    storage.save(data, DATA_FILE)
     await update.message.reply_text(
         f"👁 Слежу за <b>{nick}</b> только если жалуются на него.",
         parse_mode=ParseMode.HTML
@@ -128,10 +131,10 @@ async def cmd_unwatch(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Использование: /unwatch <ник>")
         return
     nick = " ".join(ctx.args).strip()
-    data = storage.load()
+    data = storage.load(DATA_FILE)
     chat = storage.get_chat(data, update.effective_chat.id)
     removed = chat["watch"].pop(nick, None)
-    storage.save(data)
+    storage.save(data, DATA_FILE)
     if removed:
         await update.message.reply_text(f"🗑 <b>{nick}</b> удалён из списка наблюдения.", parse_mode=ParseMode.HTML)
     else:
@@ -143,11 +146,11 @@ async def cmd_mute(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Использование: /mute <ник>")
         return
     nick = " ".join(ctx.args).strip()
-    data = storage.load()
+    data = storage.load(DATA_FILE)
     chat = storage.get_chat(data, update.effective_chat.id)
     if nick not in chat["muted"]:
         chat["muted"].append(nick)
-    storage.save(data)
+    storage.save(data, DATA_FILE)
     await update.message.reply_text(f"🔕 Уведомления по <b>{nick}</b> отключены.", parse_mode=ParseMode.HTML)
 
 
@@ -156,16 +159,16 @@ async def cmd_unmute(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Использование: /unmute <ник>")
         return
     nick = " ".join(ctx.args).strip()
-    data = storage.load()
+    data = storage.load(DATA_FILE)
     chat = storage.get_chat(data, update.effective_chat.id)
     if nick in chat["muted"]:
         chat["muted"].remove(nick)
-    storage.save(data)
+    storage.save(data, DATA_FILE)
     await update.message.reply_text(f"🔔 Уведомления по <b>{nick}</b> включены.", parse_mode=ParseMode.HTML)
 
 
 async def cmd_list(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    data = storage.load()
+    data = storage.load(DATA_FILE)
     chat = storage.get_chat(data, update.effective_chat.id)
     watch = chat.get("watch", {})
     muted = chat.get("muted", [])
@@ -173,8 +176,7 @@ async def cmd_list(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
     if not watch:
         await update.message.reply_text(
-            "📋 Список наблюдения пуст.\n\n"
-            "Используй /watch <ник> чтобы добавить игрока."
+            "📋 Список наблюдения пуст.\n\nИспользуй /watch <ник> чтобы добавить игрока."
         )
         return
 
@@ -188,10 +190,10 @@ async def cmd_list(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 
 async def cmd_focus(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    data = storage.load()
+    data = storage.load(DATA_FILE)
     chat = storage.get_chat(data, update.effective_chat.id)
     chat["focus"] = not chat.get("focus", False)
-    storage.save(data)
+    storage.save(data, DATA_FILE)
     state = "🟢 ВКЛЮЧЁН" if chat["focus"] else "🔴 ВЫКЛЮЧЕН"
     await update.message.reply_text(
         f"🎯 Режим фокуса: <b>{state}</b>\n"
@@ -253,7 +255,6 @@ async def handle_message(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             )
             if fpath and os.path.exists(fpath):
                 await msg.delete()
-                await update.message.reply_text(f"📹 <b>{title_or_err}</b>", parse_mode=ParseMode.HTML)
                 with open(fpath, "rb") as f:
                     await update.message.reply_video(
                         video=f,
@@ -282,7 +283,7 @@ async def handle_message(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 async def forum_monitor_task(app: Application):
     while True:
         try:
-            data = storage.load()
+            data = storage.load(DATA_FILE)
             new_threads = forum.get_all_new_threads(data["seen_threads"])
 
             for thread in new_threads:
@@ -303,7 +304,7 @@ async def forum_monitor_task(app: Application):
                         except Exception as e:
                             logger.warning(f"Failed to notify chat {cid}: {e}")
 
-            storage.save(data)
+            storage.save(data, DATA_FILE)
         except Exception as e:
             logger.error(f"Forum monitor error: {e}")
 
@@ -315,15 +316,12 @@ async def random_greeting_task(app: Application):
         wait_hours = random.uniform(4, 12)
         await asyncio.sleep(wait_hours * 3600)
         try:
-            data = storage.load()
+            data = storage.load(DATA_FILE)
             greeting = ai.get_greeting()
             for cid, chat_cfg in data["chats"].items():
                 if chat_cfg.get("active"):
                     try:
-                        await app.bot.send_message(
-                            chat_id=int(cid),
-                            text=greeting
-                        )
+                        await app.bot.send_message(chat_id=int(cid), text=greeting)
                     except Exception:
                         pass
         except Exception as e:
@@ -336,7 +334,8 @@ async def post_init(app: Application):
 
 
 def main():
-    keep_alive()
+    from keep_alive import start_keep_alive
+    start_keep_alive(KEEP_ALIVE_PORT)
 
     app = (
         Application.builder()
@@ -361,7 +360,7 @@ def main():
     app.add_handler(CommandHandler("reset", cmd_reset))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
 
-    logger.info("МАКС бот запускается...")
+    logger.info(f"МАКС бот запускается (порт {KEEP_ALIVE_PORT})...")
     app.run_polling(drop_pending_updates=True)
 
 
