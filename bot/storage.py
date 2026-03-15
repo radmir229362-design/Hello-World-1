@@ -40,11 +40,14 @@ def get_chat(data: dict, chat_id) -> dict:
             "watch": {},
             "muted": [],
             "focus": False,
-            "bot_name": ""
+            "bot_name": "",
+            "voice": False
         }
     chat = data["chats"][cid]
     if "bot_name" not in chat:
         chat["bot_name"] = ""
+    if "voice" not in chat:
+        chat["voice"] = False
     return chat
 
 def get_bot_name(data: dict, chat_id) -> str:
