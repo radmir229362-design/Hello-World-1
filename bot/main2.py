@@ -283,6 +283,8 @@ async def forum_monitor_task(app: Application):
 
             for thread in new_threads:
                 storage.add_seen(data, thread["id"])
+                if thread.get("_skip_notify"):
+                    continue
                 message = forum.format_thread_message(thread)
 
                 for cid, chat_cfg in data["chats"].items():

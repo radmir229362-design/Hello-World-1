@@ -186,6 +186,7 @@ def scrape_section(section_url: str) -> list[dict]:
 def get_all_new_threads(seen_ids: list[str]) -> list[dict]:
     new_threads = []
     seen_set = set(seen_ids)
+    is_first_run = len(seen_set) == 0
 
     for section in FORUM_SECTIONS:
         threads = scrape_section(section["url"])
@@ -193,16 +194,20 @@ def get_all_new_threads(seen_ids: list[str]) -> list[dict]:
             if t["id"] not in seen_set:
                 t["section"] = section["name"]
 
-                # Fetch thread page to get status + author's game nick
-                details = get_thread_details(t["link"], t["forum_author"])
-                if details["status"]:
-                    t["status"] = details["status"]
-                if details["author_game_nick"]:
-                    t["author_game_nick"] = details["author_game_nick"]
-                    t["author"] = details["author_game_nick"]
-                # If game nick not found, fall back to forum nick
-                else:
+                if is_first_run:
+                    # On first run: just mark threads as seen, don't notify
                     t["author"] = t["forum_author"]
+                    t["_skip_notify"] = True
+                else:
+                    # Real new thread: fetch details to get in-game nick
+                    details = get_thread_details(t["link"], t["forum_author"])
+                    if details["status"]:
+                        t["status"] = details["status"]
+                    if details["author_game_nick"]:
+                        t["author_game_nick"] = details["author_game_nick"]
+                        t["author"] = details["author_game_nick"]
+                    else:
+                        t["author"] = t["forum_author"]
 
                 new_threads.append(t)
 
