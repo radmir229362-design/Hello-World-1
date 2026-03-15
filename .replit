@@ -30,12 +30,13 @@ args = "МАКС Telegram Bot"
 name = "МАКС Telegram Bot"
 author = "agent"
 
+[workflows.workflow.metadata]
+outputType = "webview"
+
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "cd bot && python main.py"
-
-[workflows.workflow.metadata]
-outputType = "console"
+waitForPort = 5000
 
 [agent]
 stack = "PNPM_WORKSPACE"
