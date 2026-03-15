@@ -28,17 +28,23 @@ DATA_FILE = "bot/data2.json"
 KEEP_ALIVE_PORT = 5001
 
 
+def bot_name_for(chat_id) -> str:
+    data = storage.load(DATA_FILE)
+    return storage.get_bot_name(data, chat_id)
+
+
 async def cmd_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     chat_id = update.effective_chat.id
     data = storage.load(DATA_FILE)
     chat = storage.get_chat(data, chat_id)
     chat["active"] = True
     storage.save(data, DATA_FILE)
+    name = storage.get_bot_name(data, chat_id)
     await update.message.reply_text(
-        "✅ <b>Чат подключён к уведомлениям!</b>\n\n"
-        "Теперь ты будешь получать уведомления о новых жалобах на форуме.\n\n"
-        "Используй /help для просмотра всех команд.\n\n"
-        "Привет, я <b>МАКС</b> — пиши мне что угодно, я всегда здесь 👋",
+        f"✅ <b>Чат подключён к уведомлениям!</b>\n\n"
+        f"Теперь ты будешь получать уведомления о новых жалобах на форуме.\n\n"
+        f"Используй /help для просмотра всех команд.\n\n"
+        f"Привет, я <b>{name}</b> — пиши мне что угодно, я всегда здесь 👋",
         parse_mode=ParseMode.HTML
     )
 
@@ -53,8 +59,9 @@ async def cmd_stop(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 
 async def cmd_help(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    name = bot_name_for(update.effective_chat.id)
     text = (
-        "📋 <b>Доступные команды:</b>\n\n"
+        f"📋 <b>Доступные команды:</b>\n\n"
         "🔌 <b>Подключение:</b>\n"
         "/start — подключить этот чат/группу\n"
         "/stop — отключить уведомления\n\n"
@@ -73,13 +80,81 @@ async def cmd_help(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         "💰 <b>Крипта:</b>\n"
         "/crypto — текущие курсы\n"
         "/convert 1 BTC USD — конвертер\n\n"
-        "🤖 <b>ИИ МАКС:</b>\n"
+        f"🤖 <b>ИИ {name}:</b>\n"
         "/reset — сбросить историю разговора\n\n"
+        "✏️ <b>Имя бота:</b>\n"
+        "/setname &lt;пароль&gt; &lt;имя&gt; — сменить имя бота\n"
+        "/setpassword &lt;старый&gt; &lt;новый&gt; — сменить пароль\n"
+        "/myname — узнать текущее имя\n\n"
         "📹 <b>Видео:</b>\n"
         "Просто кинь ссылку YouTube/Instagram!\n\n"
+        "💬 <b>В группах:</b>\n"
+        f"Упомяни @бот или ответь на сообщение {name} чтобы поговорить\n\n"
         "/help — это сообщение"
     )
     await update.message.reply_text(text, parse_mode=ParseMode.HTML)
+
+
+async def cmd_setname(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    if len(ctx.args) < 2:
+        await update.message.reply_text(
+            "✏️ Использование: /setname &lt;пароль&gt; &lt;новое_имя&gt;\n\n"
+            "Пример: /setname maks2024 Алекс",
+            parse_mode=ParseMode.HTML
+        )
+        return
+    password = ctx.args[0]
+    new_name = " ".join(ctx.args[1:]).strip()
+    data = storage.load(DATA_FILE)
+    correct_pass = data.get("bot_name_password", "maks2024")
+    if password != correct_pass:
+        await update.message.reply_text("❌ Неверный пароль.")
+        return
+    chat = storage.get_chat(data, update.effective_chat.id)
+    chat["bot_name"] = new_name
+    storage.save(data, DATA_FILE)
+    await update.message.reply_text(
+        f"✅ Имя бота изменено на <b>{new_name}</b> для этого чата!",
+        parse_mode=ParseMode.HTML
+    )
+
+
+async def cmd_setpassword(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    if len(ctx.args) < 2:
+        await update.message.reply_text(
+            "🔑 Использование: /setpassword &lt;текущий_пароль&gt; &lt;новый_пароль&gt;",
+            parse_mode=ParseMode.HTML
+        )
+        return
+    old_pass = ctx.args[0]
+    new_pass = ctx.args[1]
+    data = storage.load(DATA_FILE)
+    correct_pass = data.get("bot_name_password", "maks2024")
+    if old_pass != correct_pass:
+        await update.message.reply_text("❌ Неверный пароль.")
+        return
+    data["bot_name_password"] = new_pass
+    storage.save(data, DATA_FILE)
+    await update.message.reply_text("✅ Пароль успешно обновлён!")
+
+
+async def cmd_myname(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    data = storage.load(DATA_FILE)
+    chat_name = storage.get_chat(data, update.effective_chat.id).get("bot_name", "")
+    global_name = data.get("bot_name", "МАКС")
+    current = chat_name or global_name
+    if chat_name:
+        await update.message.reply_text(
+            f"Меня зовут <b>{current}</b> в этом чате 😊\n"
+            f"(Глобальное имя: <b>{global_name}</b>)",
+            parse_mode=ParseMode.HTML
+        )
+    else:
+        await update.message.reply_text(
+            f"Меня зовут <b>{current}</b> 😊\n"
+            f"(Используется глобальное имя)",
+            parse_mode=ParseMode.HTML
+        )
 
 
 async def cmd_watch(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
@@ -236,10 +311,28 @@ async def handle_message(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text:
         return
 
-    text = update.message.text.strip()
     chat_id = update.effective_chat.id
+    chat_type = update.effective_chat.type
     user = update.effective_user
     username = user.username or user.first_name or ""
+    text = update.message.text.strip()
+
+    is_group = chat_type in ("group", "supergroup")
+    if is_group:
+        bot_username = ctx.bot.username
+        replied_to_bot = (
+            update.message.reply_to_message is not None
+            and update.message.reply_to_message.from_user is not None
+            and update.message.reply_to_message.from_user.id == ctx.bot.id
+        )
+        mentioned = (f"@{bot_username}" in text) if bot_username else False
+        if not replied_to_bot and not mentioned:
+            return
+        if bot_username:
+            text = text.replace(f"@{bot_username}", "").strip()
+
+    data = storage.load(DATA_FILE)
+    name = storage.get_bot_name(data, chat_id)
 
     url = video.extract_url(text)
     if url:
@@ -267,7 +360,7 @@ async def handle_message(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
     try:
         reply = await asyncio.get_event_loop().run_in_executor(
-            None, ai.get_response, chat_id, text, username
+            None, ai.get_response, chat_id, text, username, name
         )
         await update.message.reply_text(reply)
     except Exception as e:
@@ -314,10 +407,11 @@ async def random_greeting_task(app: Application):
         await asyncio.sleep(wait_hours * 3600)
         try:
             data = storage.load(DATA_FILE)
-            greeting = ai.get_greeting()
             for cid, chat_cfg in data["chats"].items():
                 if chat_cfg.get("active"):
                     try:
+                        name = storage.get_bot_name(data, int(cid))
+                        greeting = ai.get_greeting(name)
                         await app.bot.send_message(chat_id=int(cid), text=greeting)
                     except Exception:
                         pass
@@ -354,6 +448,9 @@ def main():
     app.add_handler(CommandHandler("crypto", cmd_crypto))
     app.add_handler(CommandHandler("convert", cmd_convert))
     app.add_handler(CommandHandler("reset", cmd_reset))
+    app.add_handler(CommandHandler("setname", cmd_setname))
+    app.add_handler(CommandHandler("setpassword", cmd_setpassword))
+    app.add_handler(CommandHandler("myname", cmd_myname))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
 
     logger.info(f"МАКС бот 2 запускается (порт {KEEP_ALIVE_PORT})...")

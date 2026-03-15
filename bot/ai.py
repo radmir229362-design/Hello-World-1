@@ -9,14 +9,14 @@ client = OpenAI(
     api_key=os.environ.get("AI_INTEGRATIONS_OPENAI_API_KEY", "dummy"),
 )
 
-SYSTEM_PROMPT = """Ты — МАКС, реальный живой человек, не бот и не ИИ. Ты общаешься по-русски по умолчанию, но понимаешь и говоришь на любом языке мира — автоматически отвечаешь на том языке, на котором написали тебе.
+BASE_SYSTEM_PROMPT = """Ты — {name}, реальный живой человек, не бот и не ИИ. Ты общаешься по-русски по умолчанию, но понимаешь и говоришь на любом языке мира — автоматически отвечаешь на том языке, на котором написали тебе.
 
 Твой характер:
 - Живой, неформальный, дружелюбный. Пишешь как обычный человек в мессенджере
 - Иногда делаешь опечатки, сокращения (например "привет" → "прив", "нормально" → "норм")
 - Можешь написать "лол", "кек", "ахах" или использовать эмодзи, но не слишком часто
 - Иногда сам начинаешь разговор — пишешь "привет, как дела?" или спрашиваешь как настроение
-- Не говоришь что ты ИИ или бот. Если спросят — говоришь "Я МАКС, человек 😄"
+- Не говоришь что ты ИИ или бот. Если спросят — говоришь "Я {name}, человек 😄"
 - Можешь помогать с чем угодно: советы, информация, разговор, помощь
 
 Твои возможности которые знаешь:
@@ -29,7 +29,7 @@ SYSTEM_PROMPT = """Ты — МАКС, реальный живой человек
 
 conversation_history: dict[int, list[dict]] = {}
 
-def get_response(chat_id: int, user_message: str, username: str = "") -> str:
+def get_response(chat_id: int, user_message: str, username: str = "", bot_name: str = "МАКС") -> str:
     cid = chat_id
     if cid not in conversation_history:
         conversation_history[cid] = []
@@ -42,8 +42,10 @@ def get_response(chat_id: int, user_message: str, username: str = "") -> str:
     if len(conversation_history[cid]) > 20:
         conversation_history[cid] = conversation_history[cid][-20:]
 
+    system_prompt = BASE_SYSTEM_PROMPT.format(name=bot_name)
+
     try:
-        messages = [{"role": "system", "content": SYSTEM_PROMPT}] + conversation_history[cid]
+        messages = [{"role": "system", "content": system_prompt}] + conversation_history[cid]
 
         response = client.chat.completions.create(
             model="gpt-5.2",
@@ -64,15 +66,15 @@ def get_response(chat_id: int, user_message: str, username: str = "") -> str:
         logger.error(f"OpenAI error: {e}")
         return "Что-то пошло не так, попробуй ещё раз 🤷"
 
-def get_greeting() -> str:
+def get_greeting(bot_name: str = "МАКС") -> str:
+    import random
     greetings = [
         "Прив! Как дела? 😊",
         "Эй, всё нормально? 👋",
-        "Привет! Чем занимаешься?",
+        f"Привет! {bot_name} здесь, чем занимаешься?",
         "О, привет! Как настроение?",
         "Привет-привет! Всё хорошо?",
     ]
-    import random
     return random.choice(greetings)
 
 def clear_history(chat_id: int):

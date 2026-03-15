@@ -3,7 +3,9 @@ import os
 
 DEFAULT_DATA = {
     "chats": {},
-    "seen_threads": []
+    "seen_threads": [],
+    "bot_name": "МАКС",
+    "bot_name_password": "maks2024"
 }
 
 def load(data_file: str = "bot/data.json") -> dict:
@@ -17,6 +19,10 @@ def load(data_file: str = "bot/data.json") -> dict:
                 data["chats"] = {}
             if "seen_threads" not in data:
                 data["seen_threads"] = []
+            if "bot_name" not in data:
+                data["bot_name"] = "МАКС"
+            if "bot_name_password" not in data:
+                data["bot_name_password"] = "maks2024"
             return data
     except Exception:
         return DEFAULT_DATA.copy()
@@ -33,9 +39,18 @@ def get_chat(data: dict, chat_id) -> dict:
             "active": False,
             "watch": {},
             "muted": [],
-            "focus": False
+            "focus": False,
+            "bot_name": ""
         }
-    return data["chats"][cid]
+    chat = data["chats"][cid]
+    if "bot_name" not in chat:
+        chat["bot_name"] = ""
+    return chat
+
+def get_bot_name(data: dict, chat_id) -> str:
+    cid = str(chat_id)
+    chat = data["chats"].get(cid, {})
+    return chat.get("bot_name") or data.get("bot_name", "МАКС")
 
 def add_seen(data: dict, thread_id: str):
     if thread_id not in data["seen_threads"]:
