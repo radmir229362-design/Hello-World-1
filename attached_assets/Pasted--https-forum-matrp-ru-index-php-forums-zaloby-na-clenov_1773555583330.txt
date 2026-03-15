@@ -1,0 +1,116 @@
+Бот
+
+https://forum.matrp.ru/index.php?forums/zaloby-na-clenov-opg.2990/
+
+https://forum.matrp.ru/index.php?forums/zaloby-na-gos-sotrudnikov.2991/
+
+https://forum.matrp.ru/index.php?forums/zaloby-na-igrokov-ne-sostoasih-v-org.2989/
+
+	
+Подключить этот чат к уведомлениям	start
+Отключить этот чат от уведомлений	/stop
+Показать все команды	/help
+Следить за игроком в обе стороны	/watch
+Следить только если он пишет жалобу	/watchauthor
+Следить только если на него пишут	/watchtarget
+Удалить игрока из наблюдения	/unwatch
+Отключить уведомления по игроку	/mute
+Включить уведомления по игроку	/unmute
+Список наблюдаемых игроков	/list
+
+🚨 Новая жалоба
+
+Shao_Impuls/оск родни
+👤 Автор: Maksik_Joker
+🎯 На кого: Shao_Impuls
+✅ Статус: ОДОБРЕНО
+
+🔗 https://forum.matrp.ru/index.php?threads/shao_impuls-osk-rodni.4079045/
+Еще бот должен увидамление автоматически прислать о новой жалобе по форуму 
+Это пример как должен выглядить еще бот автора ник знал не форумный
+
+Это все знал бот 
+
+Также знал все языки крипту конвертер
+Был ИИ Как человек настоящий иногда писал мне сам привет как дела и у Ии был имя МАКС 
+
+Умел через инстаграм допустим я загрузил ссылку он находит это ютубе или инстаграме и мне отправляет видео для загрузки
+
+
+from flask import Flask
+from threading import Thread
+
+app = Flask('')
+
+@app.route('/')
+def home():
+    return "Bot is alive!"
+
+def run():
+    app.run(host='0.0.0.0', port=8080)
+
+def keep_alive():
+    t = Thread(target=run)
+    t.start()
+Еще ты не в коем случии не должен засыпать как хочешь сделай 
+
+
+📋 Доступные команды:
+
+🔌 Подключение:
+/start — подключить этот чат/группу
+/stop — отключить этот чат/группу
+
+🔍 Наблюдение за игроками:
+/watch <ник> — следить в обе стороны
+/watchauthor <ник> — следить только если он пишет жалобу
+/watchtarget <ник> — следить только если на него пишут
+/unwatch <ник> — удалить игрока из списка
+/mute <ник> — отключить уведомления по игроку
+/unmute <ник> — включить уведомления по игроку
+/list — показать список наблюдения
+
+🎯 Режим фокуса:
+/focus — переключить режим фокуса (сейчас: ВКЛЮЧЁН 🟢)
+  🟢 Включён — только наблюдаемые игроки
+  🔴 Выключен — все жалобы
+
+/help — это сообщение
+Это для форума 
+
+import requests
+from bs4 import BeautifulSoup
+import telegram
+import time
+
+TOKEN = "ТВОЙ_TOKEN"
+CHAT_ID = "ТВОЙ_CHAT_ID"
+
+URL = "https://forum.matrp.ru/index.php?forums/zaloby-na-gos-sotrudnikov.2991/"
+
+bot = telegram.Bot(TOKEN)
+
+last = ""
+
+while True:
+
+    r = requests.get(URL)
+    soup = BeautifulSoup(r.text,"html.parser")
+
+    thread = soup.select_one(".structItem-title a")
+
+    title = thread.text.strip()
+    link = "https://forum.matrp.ru" + thread["href"]
+
+    if title != last:
+
+        last = title
+
+        bot.send_message(
+            CHAT_ID,
+            f"🚨 Новая жалоба\n\n{title}\n{link}"
+        )
+
+    time.sleep(60)
+
+Это тоже для форума 

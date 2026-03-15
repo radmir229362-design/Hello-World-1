@@ -16,6 +16,19 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - **API codegen**: Orval (from OpenAPI spec)
 - **Build**: esbuild (CJS bundle)
 
+## Telegram Bot (МАКС)
+
+Located in `bot/` directory. A Python-based Telegram bot with the following features:
+- Forum monitoring: forum.matrp.ru жалобы (3 sections), auto-notifications
+- Player watch system: /watch, /watchauthor, /watchtarget, /unwatch, /mute, /unmute, /list, /focus
+- AI assistant "МАКС" (OpenAI gpt-5.2 via Replit AI integration)
+- Crypto converter: /crypto, /convert (CoinGecko API)
+- Video downloader: YouTube/Instagram links via yt-dlp
+- Keep-alive Flask server on port 5000
+- Token stored in TELEGRAM_TOKEN env var (fallback in code)
+
+Run: `cd bot && python main.py`
+
 ## Structure
 
 ```text
